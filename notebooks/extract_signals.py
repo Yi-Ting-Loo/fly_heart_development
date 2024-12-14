@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import os
 
-FOLDER = "Aleyna_data_signals"
+FOLDER = "Aleyna_data_signals_p2"
 def file_path_for_genes(data_name, 
                         stage_name, 
                         location_name, 
