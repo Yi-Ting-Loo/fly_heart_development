@@ -1,0 +1,124 @@
+import numpy as np
+from scipy.ndimage import minimum_filter
+from scipy.fft import rfft, irfft, rfftfreq
+
+### FUNCTIONS FOR BACKGROUND SUBTRACTION
+def background_subtract_signals(signals, window_size):
+    corrected_list = [background_subtract(signals[i], window_size) for i in range(len(signals))]
+    return corrected_list
+
+def background_subtract(signal, window_size):
+    background = minimum_filter(signal, size=window_size)
+    corrected = signal - background
+    return corrected
+
+### FUNCTIONS FOR SMOOTHING
+def smooth_signals_list(signal_list, 
+                        distance, 
+                        window_size=20, 
+                        factor=2):
+    """
+    Smooth multiple signals from a list
+    Args:
+        signal_list (list of arrays of length N): list containing arrays of noisy signals
+        distance (array of length N): space discretisation of signal
+        window_size (int): window size (in index) for smoothing amplitude (from fourier transform)
+        factor (int): factor of median of amplitude to determine threshold (for reconstructing signal)
+    Returns:
+        smoothed_signal_list (list of array): list of smoothed signals of size N
+    """
+    N = len(distance)
+    smoothed_signals = [smooth_signal(signal_list[i], 
+                                      distance, 
+                                      N, 
+                                      window_size, 
+                                      factor) for i in range(len(signal_list))]
+    return smoothed_signals
+
+def smooth_signal(signal, 
+                  distance, 
+                  N, 
+                  window_size=20, 
+                  factor=2):
+    """
+    Smooth signal given noisy signals with some periodic oscillations
+    Args:
+        signal (array): noisy signal
+        distance (array): space discretization of signal
+        N (int): size of output smoothed signal
+        window_size (int): window size (in index) for smoothing amplitude (from fourier transform)
+        factor (int): factor of median of amplitude to determine threshold (for reconstructing signal)
+    Returns:
+        smoothed_signal (array of size N)
+    """
+    ft, amps, _ = fourier_transform(signal, distance) # fourier transform the signal
+    index = thresholding_frequency(amps, window_size, factor)
+    smoothed = reconstruct_signal(ft, index, N)
+    return smoothed
+
+# smooth signals using fourier transform
+def fourier_transform(signal, distance):
+    """
+    Fourier transform a signal in space
+    Args:
+        signal (array): signal in numpy array
+    Returns:
+        fourier_transform (array)
+        amplitudes (array)
+        frequencies (array)
+    """
+    N = len(signal) # length of signal
+    dx = distance[1] - distance[0] # discretisation of signal
+    freq = rfftfreq(N, dx)
+    ft = rfft(signal)
+    amps = (2/N) * np.abs(ft)
+    return ft, amps, freq
+
+def thresholding_frequency(amplitude, window_size, factor):
+    """
+    Find the threshold on frequency to reconstruct signal
+    Args:
+        amplitude (array of length N): amplitude of frequency contributions
+        window_size (int): window size (in index) for smoothing amplitude
+        factor (int): factor of median of amplitude to determine threshold
+    Returns:
+        index (index of maximum frequency to reconstruct signal)
+    """
+    amp_median = np.median(amplitude)
+    # smooth the amplitude of frequencies
+    amp_smoothed = np.convolve(amplitude, np.ones(window_size)/window_size, mode='same')
+    # obtain index where the smoothed amplitude goes under value depending on median of amplitude
+    index = np.argwhere(amp_smoothed < factor*amp_median)[0][0] 
+    return index
+
+def reconstruct_signal(fourier_transform, index, N):
+    """
+    Reconstruct signal using contributions of low frequency only
+    Args:
+        fourier_transform (array of fourier transform coefficients)
+        index (int): maximum index in fourier transform array to reconstruct signal
+        N (int): length of array of original signal and output signal
+    Returns:
+        reconstructed_signal (array): length of array of reconstructed signal
+    """
+    fourier_transform[index:] = 0
+    reconstructed_signal = irfft(fourier_transform, N)
+    return reconstructed_signal
+
+##  FUNCTIONS FOR NORMALISING BY DAPI SIGNALS
+def normalise_signals(signals):
+    """
+    Normalise signals by the first array in the list
+    Args:
+        signals (list): first array is Dapi signal
+    Returns:
+        normalised signals (list of length (len(signals)-1)): list of normalised signals
+    """
+    dapi_signal = signals[0]
+    norm_signals = [normalise_signal_dapi(signals[i], dapi_signal) for i in range(1, len(signals))]
+    return norm_signals
+
+def normalise_signal_dapi(signal, dapi_signal):
+    factor_dapi = dapi_signal / np.mean(dapi_signal)
+    norm_signal = signal / factor_dapi
+    return norm_signal
