@@ -2,6 +2,74 @@ import numpy as np
 from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 
+### FUNCTION TO SAMPLE SIGNAL INTENSITIES INTO SCATTER PLOT
+def sample_values(signal, window_size):
+    """
+    Splits the input array into windows of size `window_size` 
+    and return values from the window
+    Args:
+        signal (array): signal intensity
+        window_size (int): The size of each window.
+    Returns:
+        values (array): sampled values of each window.
+    """
+    truncated_length = (len(signal) // window_size) * window_size
+    truncated_array = signal[:truncated_length]
+    reshaped_array = truncated_array.reshape(-1, window_size)
+    values = np.array([return_values(reshaped_array[i]) for i in range(len(reshaped_array))])
+    return values
+
+def return_values(arr):
+    fp_idx, fp_val = find_turning_points(arr)
+    if len(fp_idx) == 0:
+        return arr[-1]
+    elif len(fp_idx)>1:
+        return np.max(fp_val)
+    else:
+        return fp_val[0]
+
+def find_turning_points(array):
+    if len(array) < 3:
+        return array[-1]
+    turning_points_idx = np.where((array[1:-1] > array[:-2]) & (array[1:-1] > array[2:]) | 
+                                  (array[1:-1] < array[:-2]) & (array[1:-1] < array[2:]))[0] + 1
+    turning_points_value = array[turning_points_idx]
+    return turning_points_idx, turning_points_value
+
+### FULL FUNCTION TO PROCESS SIGNAL
+def process_fly_heart_signal(signal_list, 
+                             distance,
+                             background_subtract_window=80,
+                             amplitude_window=20,
+                             amplitude_factor=3):
+    """
+    Process (background subtract, normalisation, smooth)
+    signals from drosophila heart cells data
+    Args:
+        signal_list (list of array): list of length n
+        where first array is Dapi signal (used for normalisation)
+        distance (array): space discretisation
+        background_subtract_window (int): window for minimum filter
+        amplitude_window (int): window to smooth amplitude vs freq plot for smoothing
+        amplitude_factor (float): factor of median of amplitudes 
+        to determine threshold for smoothing
+    Returns:
+        processed_signal_list (list of array of length n-1)
+    """
+    # background subtract signals
+    signals_to_subtract_bg = signal_list[1:]
+    corrected_signals = background_subtract_signals(signals_to_subtract_bg,
+                                                    background_subtract_window)
+    # smooth signals
+    signals_to_smooth = [signal_list[0]] + corrected_signals
+    smoothed_signals = smooth_signals_list(signals_to_smooth,
+                                           distance,
+                                           window_size=amplitude_window,
+                                           factor=amplitude_factor)
+    # normalise signals
+    norm_signals = normalise_signals(smoothed_signals)
+    return norm_signals
+
 ### FUNCTIONS FOR BACKGROUND SUBTRACTION
 def background_subtract_signals(signals, window_size):
     corrected_list = [background_subtract(signals[i], window_size) for i in range(len(signals))]

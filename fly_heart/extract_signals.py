@@ -33,5 +33,13 @@ def extract_gene_signals(data_name,
         return [], []
     
 def quick_normalisation(signal):
-    norm_signal = (signal - signal.min()) / (signal.max() - signal.min())
-    return norm_signal
+    max_val = signal.max()
+    min_val = signal.min()
+    norm_signal = (signal - min_val) / (max_val - min_val)
+    return norm_signal #, max_val, min_val
+
+# def quick_normalisation_signals(signals):
+#     """
+    
+#     """
+#     return norm_signals_list
