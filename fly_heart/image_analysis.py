@@ -3,7 +3,14 @@ from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 
 ### FUNCTION TO SAMPLE SIGNAL INTENSITIES INTO SCATTER PLOT
-def sample_values(signal, window_size):
+def sample_values_signals(signals, sampling_window_size):
+    """
+    Samples readings from a list of signal array
+    """
+    values = [sample_values(signals[i], sampling_window_size) for i in range(len(signals))]
+    return values
+
+def sample_values(signal, sampling_window_size):
     """
     Splits the input array into windows of size `window_size` 
     and return values from the window
@@ -13,9 +20,9 @@ def sample_values(signal, window_size):
     Returns:
         values (array): sampled values of each window.
     """
-    truncated_length = (len(signal) // window_size) * window_size
+    truncated_length = (len(signal) // sampling_window_size) * sampling_window_size
     truncated_array = signal[:truncated_length]
-    reshaped_array = truncated_array.reshape(-1, window_size)
+    reshaped_array = truncated_array.reshape(-1, sampling_window_size)
     values = np.array([return_values(reshaped_array[i]) for i in range(len(reshaped_array))])
     return values
 
@@ -41,9 +48,9 @@ def process_fly_heart_signal(signal_list,
                              distance,
                              background_subtract_window=80,
                              amplitude_window=20,
-                             amplitude_factor=3):
+                             amplitude_factor=5):
     """
-    Process (background subtract, normalisation, smooth)
+    Process (smooth, normalise, background subtract)
     signals from drosophila heart cells data
     Args:
         signal_list (list of array): list of length n
@@ -56,19 +63,18 @@ def process_fly_heart_signal(signal_list,
     Returns:
         processed_signal_list (list of array of length n-1)
     """
-    # background subtract signals
-    signals_to_subtract_bg = signal_list[1:]
-    corrected_signals = background_subtract_signals(signals_to_subtract_bg,
-                                                    background_subtract_window)
     # smooth signals
-    signals_to_smooth = [signal_list[0]] + corrected_signals
-    smoothed_signals = smooth_signals_list(signals_to_smooth,
+    smoothed_signals = smooth_signals_list(signal_list,
                                            distance,
-                                           window_size=amplitude_window,
-                                           factor=amplitude_factor)
-    # normalise signals
+                                           amplitude_window,
+                                           amplitude_factor)
+    # normalise signals 
     norm_signals = normalise_signals(smoothed_signals)
-    return norm_signals
+
+    # background subtract signals
+    corrected_signals = background_subtract_signals(norm_signals,
+                                                    background_subtract_window)
+    return corrected_signals
 
 ### FUNCTIONS FOR BACKGROUND SUBTRACTION
 def background_subtract_signals(signals, window_size):
