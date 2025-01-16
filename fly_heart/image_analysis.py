@@ -1,6 +1,48 @@
 import numpy as np
 from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
+import fly_heart.extract_signals as sig
+
+### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
+def signal_to_points(data_name,
+                     stage_name,
+                     location_name,
+                     signal_names,
+                     background_subtract_window,
+                     amplitude_window,
+                     amplitude_factor=20,
+                     sampling_window=5):
+    """
+    Obtain (2D) scatter points from raw signals after processing
+    Args:
+        data_name (string): name of data folder
+        stage_name (string): stage of development
+        location_name (string): heart or mesoderm
+        signal_names (list of string): list of signal names, first one should be Dapi
+        background_subtract_window (int): background subtract window
+        amplitude_window (int): window for smoothing signal amplitude
+        amplitude_factor (int): threshold for smoothing signals
+        sampling_window (int): window size for sampling (in index)
+    Returns:
+        sampled_points
+    """
+    # extract signals
+    dist, signals = sig.extract_gene_signals(data_name,
+                                         stage_name,
+                                         location_name,
+                                         signal_names)
+    if len(signals)>0: # check if there exist data
+        processed_signals = process_fly_heart_signal(signals,
+                                                     dist,
+                                                     background_subtract_window,
+                                                     amplitude_window,
+                                                     amplitude_factor)
+        sampled_readings = sample_values_signals(processed_signals,
+                                                 sampling_window)
+        return sampled_readings
+    
+    else: # if no data, return empty list
+        return []
 
 ### FUNCTION TO SAMPLE SIGNAL INTENSITIES INTO SCATTER PLOT
 def sample_values_signals(signals, sampling_window_size):
