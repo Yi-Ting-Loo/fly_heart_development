@@ -3,6 +3,28 @@ from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 import fly_heart.extract_signals as sig
 
+### FUNCTIONS TO POSTPROCESS POINTS
+def remove_off_cells(points, percent_thresh):
+    """
+    Remove points if all signal readings for the point is 
+    less than a percentage threshold of the median
+    Args:
+        points (list of arrays of same length)
+        percent_thresh
+    Return:
+        filtered_points (list of array of reduced length)
+    """
+
+    
+    return
+
+def label_low_signal(array, threshold):
+    """
+    Return labelling array, True if value is lower than threshold value
+    
+    """
+    return labelling_array
+
 ### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
 def signal_to_points(data_name,
                      stage_name,
