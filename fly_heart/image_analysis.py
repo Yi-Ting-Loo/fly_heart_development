@@ -1,28 +1,96 @@
 import numpy as np
+import matplotlib.pyplot as plt
 from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 import fly_heart.extract_signals as sig
 
-### FUNCTIONS TO POSTPROCESS POINTS
-def remove_off_cells(points, percent_thresh):
+### FUNCTION TO PLOT SCATTER SIGNAL READINGS
+def plot_signals(data_name,
+                 stages_names, 
+                 stages_colors,
+                 prop_thresh,
+                 location_name,
+                 signal_names,
+                 background_subtract_window,
+                 amp_window,
+                 amp_factor):
+    """
+    Plot signals from the data information
+    """
+    fig, ax = plt.subplots(figsize=(5,5))
+
+    max_x, max_y = 0, 0
+    for i in range(len(stages_names)):
+        sampled_readings = signal_to_points(data_name,
+                                            stages_names[i], 
+                                            location_name,
+                                            signal_names,
+                                            background_subtract_window,
+                                            amp_window,
+                                            amp_factor)
+        sampled_readings = remove_off_cells(sampled_readings, 
+                                            prop_thresh)
+        ax.scatter(sampled_readings[0], 
+                   sampled_readings[1], 
+                   color=stages_colors[i], 
+                   alpha=0.6, 
+                   label=f"{stages_names[i]}")
+        
+        if np.max(sampled_readings[0])>max_x:
+            max_x = np.max(sampled_readings[0])
+        if np.max(sampled_readings[1])>max_y:
+            max_y = np.max(sampled_readings[1])
+
+    gene_names = signal_names[1:]
+    ax.set_xlabel(f"{gene_names[0]}")
+    ax.set_ylabel(f"{gene_names[1]}")
+    ax.set_xlim(0, 1.05*max_x)
+    ax.set_ylim(0, 1.05*max_y)
+    ax.legend()
+        
+def minmax_of_array_lists(list_of_array):
+    """Compute the min and max from a list of array for plotting"""
+    minimum_value = np.min(np.array([np.min(list_of_array[i]) for i in range(len(list_of_array))]))
+    maximum_value = np.max(np.array([np.max(list_of_array[i]) for i in range(len(list_of_array))]))
+    return minimum_value, maximum_value
+
+### FUNCTIONS TO POSTPROCESS SIGNAL READINGS
+def remove_off_cells(points, prop_threshold):
     """
     Remove points if all signal readings for the point is 
     less than a percentage threshold of the median
     Args:
-        points (list of arrays of same length)
-        percent_thresh
+        points (list of arrays of same length): signal readings
+        prop_threshold: proportion of median value to calculate threshold value
     Return:
         filtered_points (list of array of reduced length)
     """
+    labelled_arrays = label_low_signal_list(points, prop_threshold)
+    indices_to_keep = choose_indices_to_keep(labelled_arrays)
+    filtered_arrays =[signal[indices_to_keep] for signal in points]
+    return filtered_arrays
 
-    
-    return
+def choose_indices_to_keep(label_arrays):
+    stacked = np.stack(label_arrays)
+    indices_to_keep = np.all(stacked, axis=0)
+    return indices_to_keep
 
-def label_low_signal(array, threshold):
+def label_low_signal_list(arrays, prop_threshold):
+    label_arrays = [label_low_signal(arrays[i], prop_threshold) for i in range(len(arrays))]
+    return label_arrays
+
+def label_low_signal(array, prop_threshold):
     """
-    Return labelling array, True if value is lower than threshold value
-    
+    Return labelling array
+    True if value is lower than threshold value
+    Args:
+        array: numpy array of signal readings
+        prop_threshold: proportion of median value to calculate threshold value
+    Return:
+        labelling_array: True for values above threshold, False otherwise
     """
+    threshold = prop_threshold * np.median(array)
+    labelling_array = array > threshold
     return labelling_array
 
 ### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
@@ -50,9 +118,9 @@ def signal_to_points(data_name,
     """
     # extract signals
     dist, signals = sig.extract_gene_signals(data_name,
-                                         stage_name,
-                                         location_name,
-                                         signal_names)
+                                             stage_name,
+                                             location_name,
+                                             signal_names)
     if len(signals)>0: # check if there exist data
         processed_signals = process_fly_heart_signal(signals,
                                                      dist,
@@ -138,7 +206,21 @@ def process_fly_heart_signal(signal_list,
     # background subtract signals
     corrected_signals = background_subtract_signals(norm_signals,
                                                     background_subtract_window)
-    return corrected_signals
+    
+    # extract gene signals only
+    original_gene_signals = signal_list[1:]
+    scaled_signals = scale_signals_list(corrected_signals, original_gene_signals)
+
+    return scaled_signals
+
+### FUNCTION TO SCALE FINAL SIGNAL
+def scale_signals_list(processed_signal_list, original_signals):
+    scaled_signal_list = [scale_signals(processed_signal_list[i], original_signals[i]) for i in range(len(processed_signal_list))]
+    return scaled_signal_list
+
+def scale_signals(processed_signal, original_signal):
+    scaled_signal = processed_signal / np.mean(original_signal)
+    return scaled_signal
 
 ### FUNCTIONS FOR BACKGROUND SUBTRACTION
 def background_subtract_signals(signals, window_size):
