@@ -3,105 +3,121 @@ import matplotlib.pyplot as plt
 from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 import fly_heart.extract_signals as sig
+import fly_heart.samples_processing as samples
 
-### FUNCTION TO PLOT SCATTER SIGNAL READINGS
-def plot_signals(data_name,
-                 stages_names, 
-                 stages_colors,
-                 prop_thresh,
-                 location_name,
-                 signal_names,
-                 background_subtract_window,
-                 amp_window,
-                 amp_factor):
-    """
-    Plot signals from the data information
-    """
-    fig, ax = plt.subplots(figsize=(5,5))
+FOLDER = "Aleyna_data_signals_p2"
 
-    max_x, max_y = 0, 0
-    for i in range(len(stages_names)):
-        sampled_readings = signal_to_points(data_name,
-                                            stages_names[i], 
+### FUNCTION TO PROCESS SIGNALS, SAMPLE THEN NORMALISE SAMPLES ACROSS STAGES
+def process_signals_and_points_stages(data_name,
+                                      all_stages_name,
+                                      location_name,
+                                      signal_names,
+                                      folder=FOLDER,
+                                      background_subtract_window=110,
+                                      amplitude_window=20,
+                                      amplitude_factor=5,
+                                      sampling_window=10,
+                                      outlier_factor=2,
+                                      threshold=0.02):
+    """
+    From raw signals from across stages to normalised processed samples, stored in a dictionary
+    Args:
+        data_name (string): name of data folder
+        stage_name (string): stage of development
+        location_name (string): heart or mesoderm
+        signal_names (list of string): list of signal names, first one should be Dapi
+        background_subtract_window (int): background subtract window
+        amplitude_window (int): window for smoothing signal amplitude
+        amplitude_factor (int): threshold for smoothing signals
+        sampling_window (int): window size for sampling (in index)
+        outlier_factor (float): factor of interquartile range to determine upper threshold
+        threshold (float): lower threshold to remove cells without any signals
+    Returns:
+        Final sampled points stored in dictionary
+    """
+    points_from_processed_signals = process_signals_to_points_stages(data_name,
+                                                                     all_stages_name,
+                                                                     location_name,
+                                                                     signal_names,
+                                                                     folder,
+                                                                     background_subtract_window,
+                                                                     amplitude_window,
+                                                                     amplitude_factor,
+                                                                     sampling_window,
+                                                                     outlier_factor)
+    final_samples_dict = samples.postprocess_signals_dict(points_from_processed_signals,
+                                                          all_stages_name,
+                                                          signal_names[1:],
+                                                          threshold)
+    return final_samples_dict
+
+### FUNCTION TO PROCESS ACROSS STAGES AND OBTAIN READINGS
+def process_signals_to_points_stages(data_name,
+                                     all_stages_name,
+                                     location_name,
+                                     signal_names,
+                                     folder=FOLDER,
+                                     background_subtract_window=110,
+                                     amplitude_window=20,
+                                     amplitude_factor=5,
+                                     sampling_window=10,
+                                     outlier_factor=2):
+    """
+    Obtain (2D) scatter points across many stages from raw signals 
+    after processing and stored into a dictionary
+    Args:
+        data_name (string): name of data folder
+        stage_name (string): stage of development
+        location_name (string): heart or mesoderm
+        signal_names (list of string): list of signal names, first one should be Dapi
+        background_subtract_window (int): background subtract window
+        amplitude_window (int): window for smoothing signal amplitude
+        amplitude_factor (int): threshold for smoothing signals
+        sampling_window (int): window size for sampling (in index)
+        outlier_factor (float): factor of interquartile range to determine upper threshold
+    Returns:
+        sampled_points
+    """
+    processed_signals_dict = process_stages(data_name,
+                                            all_stages_name,
                                             location_name,
                                             signal_names,
+                                            folder,
                                             background_subtract_window,
-                                            amp_window,
-                                            amp_factor)
-        sampled_readings = remove_off_cells(sampled_readings, 
-                                            prop_thresh)
-        ax.scatter(sampled_readings[0], 
-                   sampled_readings[1], 
-                   color=stages_colors[i], 
-                   alpha=0.6, 
-                   label=f"{stages_names[i]}")
-        
-        if np.max(sampled_readings[0])>max_x:
-            max_x = np.max(sampled_readings[0])
-        if np.max(sampled_readings[1])>max_y:
-            max_y = np.max(sampled_readings[1])
+                                            amplitude_window,
+                                            amplitude_factor)
+    
+    sampled_points_dict = signals_dict_to_points_dict(processed_signals_dict,
+                                                      all_stages_name,
+                                                      sampling_window,
+                                                      outlier_factor)
+    return sampled_points_dict
 
-    gene_names = signal_names[1:]
-    ax.set_xlabel(f"{gene_names[0]}")
-    ax.set_ylabel(f"{gene_names[1]}")
-    ax.set_xlim(0, 1.05*max_x)
-    ax.set_ylim(0, 1.05*max_y)
-    ax.legend()
-        
-def minmax_of_array_lists(list_of_array):
-    """Compute the min and max from a list of array for plotting"""
-    minimum_value = np.min(np.array([np.min(list_of_array[i]) for i in range(len(list_of_array))]))
-    maximum_value = np.max(np.array([np.max(list_of_array[i]) for i in range(len(list_of_array))]))
-    return minimum_value, maximum_value
-
-### FUNCTIONS TO POSTPROCESS SIGNAL READINGS
-def remove_off_cells(points, prop_threshold):
-    """
-    Remove points if all signal readings for the point is 
-    less than a percentage threshold of the median
-    Args:
-        points (list of arrays of same length): signal readings
-        prop_threshold: proportion of median value to calculate threshold value
-    Return:
-        filtered_points (list of array of reduced length)
-    """
-    labelled_arrays = label_low_signal_list(points, prop_threshold)
-    indices_to_keep = choose_indices_to_keep(labelled_arrays)
-    filtered_arrays =[signal[indices_to_keep] for signal in points]
-    return filtered_arrays
-
-def choose_indices_to_keep(label_arrays):
-    stacked = np.stack(label_arrays)
-    indices_to_keep = np.all(stacked, axis=0)
-    return indices_to_keep
-
-def label_low_signal_list(arrays, prop_threshold):
-    label_arrays = [label_low_signal(arrays[i], prop_threshold) for i in range(len(arrays))]
-    return label_arrays
-
-def label_low_signal(array, prop_threshold):
-    """
-    Return labelling array
-    True if value is lower than threshold value
-    Args:
-        array: numpy array of signal readings
-        prop_threshold: proportion of median value to calculate threshold value
-    Return:
-        labelling_array: True for values above threshold, False otherwise
-    """
-    threshold = prop_threshold * np.median(array)
-    labelling_array = array > threshold
-    return labelling_array
+### FUNCTION TO GET FROM SIGNALS DICTIONARY TO DICTIONARY WITH SAMPLED POINTS
+def signals_dict_to_points_dict(signals_dict,
+                                all_stages_name,
+                                sampling_window,
+                                outlier_factor):
+    sampled_values_dict = {}
+    for i in range(len(all_stages_name)):
+        signal_to_sample = signals_dict[all_stages_name[i]]
+        sampled_values = sample_values_signals(signal_to_sample,
+                                               sampling_window)
+        filtered_values = samples.remove_outlier_arrays(sampled_values,
+                                                        outlier_factor)
+        sampled_values_dict[all_stages_name[i]] = filtered_values
+    return sampled_values_dict
 
 ### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
-def signal_to_points(data_name,
-                     stage_name,
-                     location_name,
-                     signal_names,
-                     background_subtract_window,
-                     amplitude_window,
-                     amplitude_factor=20,
-                     sampling_window=5):
+def scaled_signal_to_points(data_name,
+                            stage_name,
+                            location_name,
+                            signal_names,
+                            background_subtract_window,
+                            amplitude_window=20,
+                            amplitude_factor=5,
+                            sampling_window=10,
+                            outlier_factor=2):
     """
     Obtain (2D) scatter points from raw signals after processing
     Args:
@@ -113,23 +129,25 @@ def signal_to_points(data_name,
         amplitude_window (int): window for smoothing signal amplitude
         amplitude_factor (int): threshold for smoothing signals
         sampling_window (int): window size for sampling (in index)
+        outlier_factor (float): factor of interquartile range to determine upper threshold
     Returns:
         sampled_points
     """
     # extract signals
-    dist, signals = sig.extract_gene_signals(data_name,
-                                             stage_name,
-                                             location_name,
-                                             signal_names)
+    dist, signals = sig.extract_signals(data_name,
+                                        stage_name,
+                                        location_name,
+                                        signal_names)
     if len(signals)>0: # check if there exist data
-        processed_signals = process_fly_heart_signal(signals,
-                                                     dist,
-                                                     background_subtract_window,
-                                                     amplitude_window,
-                                                     amplitude_factor)
+        processed_signals = process_fly_heart_signal_scaled(signals,
+                                                            dist,
+                                                            background_subtract_window,
+                                                            amplitude_window,
+                                                            amplitude_factor)
         sampled_readings = sample_values_signals(processed_signals,
                                                  sampling_window)
-        return sampled_readings
+        filtered_readings = samples.remove_outlier_arrays(sampled_readings, outlier_factor)
+        return filtered_readings
     
     else: # if no data, return empty list
         return []
@@ -175,7 +193,89 @@ def find_turning_points(array):
     turning_points_value = array[turning_points_idx]
     return turning_points_idx, turning_points_value
 
-### FULL FUNCTION TO PROCESS SIGNAL
+### FUNCTION TO PROCESS SIGNAL AND SCALE
+def process_stages(data_name,
+                   all_stages_name,
+                   location_name,
+                   signal_names,
+                   folder=FOLDER,
+                   background_subtract_window=110,
+                   amplitude_window=20,
+                   amplitude_factor=5):
+    """
+    Process multiple stages given data details, and store processed signals in a dictionary
+    """
+    dist_dict, raw_signals_dict = sig.extract_signals_dict(data_name, 
+                                                           all_stages_name,
+                                                           location_name,
+                                                           signal_names,
+                                                           folder)
+    processed_signals_dict = processing_fly_heart_signals_stages(raw_signals_dict,
+                                                                 dist_dict,
+                                                                 background_subtract_window,
+                                                                 amplitude_window,
+                                                                 amplitude_factor)
+    return processed_signals_dict
+
+def processing_fly_heart_signals_stages(raw_signals_dict,
+                                        distances_dict,
+                                        background_subtract_window=80,
+                                        amplitude_window=20,
+                                        amplitude_factor=5):
+    """
+    Process and scale raw signals stored in a dictionary, 
+    and returns a dictionary of processed signals
+    """
+    all_stages_name = list(raw_signals_dict.keys())
+    processed_signals_dict = {}
+    for j in range(len(all_stages_name)):
+        dist, raw_signals_list = distances_dict[all_stages_name[j]], raw_signals_dict[all_stages_name[j]]
+        processed_signals = process_fly_heart_signal_scaled(raw_signals_list,
+                                                            dist,
+                                                            background_subtract_window,
+                                                            amplitude_window,
+                                                            amplitude_factor)
+        processed_signals_dict[all_stages_name[j]] = processed_signals
+    return processed_signals_dict
+
+def process_fly_heart_signal_scaled(signal_list, 
+                                    distance,
+                                    background_subtract_window=80,
+                                    amplitude_window=20,
+                                    amplitude_factor=5):
+    """
+    Process (smooth, normalise, background subtract)
+    signals from drosophila heart cells data
+    Args:
+        signal_list (list of array): list of length n
+        where first array is Dapi signal (used for normalisation)
+        distance (array): space discretisation
+        background_subtract_window (int): window for minimum filter
+        amplitude_window (int): window to smooth amplitude vs freq plot for smoothing
+        amplitude_factor (float): factor of median of amplitudes 
+        to determine threshold for smoothing
+    Returns:
+        scaled_signal_list (list of array of length n-1)
+    """
+    # smooth signals
+    smoothed_signals = smooth_signals_list(signal_list,
+                                           distance,
+                                           amplitude_window,
+                                           amplitude_factor)
+    # normalise signals 
+    norm_signals = normalise_signals(smoothed_signals)
+
+    # background subtract signals
+    corrected_signals = background_subtract_signals(norm_signals,
+                                                    background_subtract_window)
+    
+    # scale signal with original signal
+    original_gene_signals = signal_list[1:]
+    scaled_signals = scale_signals_list(corrected_signals, original_gene_signals)
+
+    return scaled_signals
+
+### FUNCTION TO PROCESS SIGNAL
 def process_fly_heart_signal(signal_list, 
                              distance,
                              background_subtract_window=80,
@@ -207,11 +307,7 @@ def process_fly_heart_signal(signal_list,
     corrected_signals = background_subtract_signals(norm_signals,
                                                     background_subtract_window)
     
-    # extract gene signals only
-    original_gene_signals = signal_list[1:]
-    scaled_signals = scale_signals_list(corrected_signals, original_gene_signals)
-
-    return scaled_signals
+    return corrected_signals
 
 ### FUNCTION TO SCALE FINAL SIGNAL
 def scale_signals_list(processed_signal_list, original_signals):
