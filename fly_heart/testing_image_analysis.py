@@ -19,7 +19,7 @@ def evaluate_R_squared(data, predicted):
     return r_squared
 
 def linear_line(slope, start, end, npoints):
-    x = np.arange(start, end, npoints)
+    x = np.linspace(start, end, npoints)
     return x, slope*x
 
 def r_squared_data(**kwargs):
