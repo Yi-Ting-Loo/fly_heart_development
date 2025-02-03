@@ -47,7 +47,7 @@ run("Bio-Formats Macro Extensions");
 // Open input file using Bio-Formats
 run("Bio-Formats Importer", "open=[" +  input + File.separator + file + "]");
 //run("Duplicate...", "duplicate channels=3-4"); 
-run("Make Substack...") //, "channels=1,2,3");
+run("Make Substack...", "channels=1,2,3,4");
 
 			 //Resize
 			//run("Size...", "width=1600 height=1600 interpolation=Bicubic");

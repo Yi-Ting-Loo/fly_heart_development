@@ -230,12 +230,15 @@ def processing_fly_heart_signals_stages(raw_signals_dict,
     processed_signals_dict = {}
     for j in range(len(all_stages_name)):
         dist, raw_signals_list = distances_dict[all_stages_name[j]], raw_signals_dict[all_stages_name[j]]
-        processed_signals = process_fly_heart_signal_scaled(raw_signals_list,
-                                                            dist,
-                                                            background_subtract_window,
-                                                            amplitude_window,
-                                                            amplitude_factor)
-        processed_signals_dict[all_stages_name[j]] = processed_signals
+        if len(dist)>0:
+            processed_signals = process_fly_heart_signal_scaled(raw_signals_list,
+                                                                dist,
+                                                                background_subtract_window,
+                                                                amplitude_window,
+                                                                amplitude_factor)
+            processed_signals_dict[all_stages_name[j]] = processed_signals
+        else:
+            processed_signals_dict[all_stages_name[j]] = []
     return processed_signals_dict
 
 def process_fly_heart_signal_scaled(signal_list, 

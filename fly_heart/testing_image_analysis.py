@@ -1,4 +1,6 @@
+import inspect
 import numpy as np
+import matplotlib.cm as cm
 import fly_heart.image_analysis as img
 
 def fit_linear_line(x, data):
@@ -34,3 +36,22 @@ def r_squared_data(**kwargs):
 def r_squared_vals(bg_subtract_window_vals, **kwargs):
     r_squared_vals_data = np.array([r_squared_data(background_subtract_window=bg_subtract_window_vals[i], **kwargs) for i in range(len(bg_subtract_window_vals))])
     return r_squared_vals_data
+
+def generate_n_colors(n, colormap="magma"):
+    """Generate n distinct colors using a colormap"""
+    cmap = cm.get_cmap(colormap, n)
+    colors = [cmap(i) for i in range(n)]
+    return colors
+
+def filtered_kwargs(function, kwargs_dict):
+    """
+    Filters kwargs dictionary and take only the necessary args
+    Args:
+        function 
+        kwargs_dict
+    Returns:
+        filtered_dict
+    """
+    func_params = inspect.signature(function).parameters # Get the function's parameter names
+    filtered_dict = {key: value for key, value in kwargs_dict.items() if key in func_params}
+    return filtered_dict

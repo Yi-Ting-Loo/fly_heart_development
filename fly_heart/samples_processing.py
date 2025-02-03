@@ -37,8 +37,11 @@ def normalise_values_dict(sampled_values_dict,
     normalised_readings_dict = {}
     for i in range(len(all_stages_name)):
         sampled_readings = sampled_values_dict[all_stages_name[i]]
-        normalised_readings = [sampled_readings[i] / max_readings[i] for i in range(len(gene_names))]
-        normalised_readings_dict[all_stages_name[i]] = normalised_readings
+        if len(sampled_readings)>0:
+            normalised_readings = [sampled_readings[i] / max_readings[i] for i in range(len(gene_names))]
+            normalised_readings_dict[all_stages_name[i]] = normalised_readings
+        else:
+            normalised_readings_dict[all_stages_name[i]] = []
     return normalised_readings_dict
 
 def remove_off_cells_dict(sampled_values_dict, 
@@ -51,8 +54,11 @@ def remove_off_cells_dict(sampled_values_dict,
     filtered_cells_dict = {}
     for i in range(len(all_stages_name)):
         sampled_values = sampled_values_dict[all_stages_name[i]]
-        filtered_cells_dict[all_stages_name[i]], _ = remove_off_cells(sampled_values,
-                                                                      threshold)
+        if len(sampled_values)>0:
+            filtered_cells_dict[all_stages_name[i]], _ = remove_off_cells(sampled_values,
+                                                                        threshold)
+        else:
+            filtered_cells_dict[all_stages_name[i]] = []
     return filtered_cells_dict
 
 def remove_off_cells(points_list, threshold):
@@ -125,8 +131,11 @@ def max_readings_from_dict(readings_dict,
     max_vals = np.zeros((len(gene_names), len(all_stages)))
     for i in range(len(all_stages)):
         readings_list = readings_dict[all_stages[i]]
-        max_val = np.array([np.max(readings_list[j]) for j in range(len(gene_names))])
-        max_vals[:, i] = max_val
+        if len(readings_list)>0:
+            max_val = np.array([np.max(readings_list[j]) for j in range(len(gene_names))])
+            max_vals[:, i] = max_val
+        else:
+            max_vals[:, i] = np.zeros(len(gene_names))
     return np.max(max_vals, axis=1)
 
 def minmax_of_array_lists(list_of_array):
