@@ -56,7 +56,7 @@ def remove_off_cells_dict(sampled_values_dict,
         sampled_values = sampled_values_dict[all_stages_name[i]]
         if len(sampled_values)>0:
             filtered_cells_dict[all_stages_name[i]], _ = remove_off_cells(sampled_values,
-                                                                        threshold)
+                                                                          threshold)
         else:
             filtered_cells_dict[all_stages_name[i]] = []
     return filtered_cells_dict
@@ -78,7 +78,7 @@ def remove_off_cells(points_list, threshold):
 
 def choose_indices_to_keep(label_arrays):
     stacked = np.stack(label_arrays)
-    indices_to_keep = np.all(stacked, axis=0)
+    indices_to_keep = np.any(stacked, axis=0)
     return indices_to_keep
 
 def label_low_signal_list(arrays, threshold):

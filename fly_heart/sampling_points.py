@@ -2,13 +2,42 @@ import numpy as np
 from scipy.signal import argrelextrema
 from scipy.signal import peak_widths
 
-# simple algorithm to obtain peak and troughs only 
+# simple algorithm to obtain peak and troughs only for sampling
 def obtain_peak_trough_indices(signal):
+    """Get indices for peak and troughs from a signal"""
     peak_idx = argrelextrema(signal, np.greater)[0]
     trough_idx = argrelextrema(-signal, np.greater)[0]
     return peak_idx, trough_idx
 
+def sample_indices(signal):
+    """Sampling index for one signal"""
+    peak, trough = obtain_peak_trough_indices(signal)
+    return np.sort(np.concatenate((peak, trough)))
 
+def sample_indices_signals(signals):
+    """
+    Sampling peaks and troughs index from multiple signals
+    Combine all indices for all sampled index
+    """
+    sampled_indices_list = [sample_indices(signal) for signal in signals]
+    all_indices = np.sort(np.concatenate(tuple(sampled_indices_list)))
+    return all_indices
+
+def sample_values_signals(signals):
+    """Returns sampled values for list of signals"""
+    indices_to_sample = sample_indices_signals(signals)
+    values = [signals[i][indices_to_sample] for i in range(len(signals))]
+    return indices_to_sample, values
+
+### USE FWHM to scale the number of sampled points
+pixel_size = 0.4143204
+
+def obtain_peaks_troughs_info(signal, rel_height):
+    peak_idx = argrelextrema(signal, np.greater)[0]
+    peak_info = peak_widths(signal, peak_idx, rel_height=rel_height)
+    trough_idx = argrelextrema(-signal, np.greater)[0]
+    trough_info = peak_widths(-signal, trough_idx, rel_height=rel_height)
+    return peak_idx, peak_info, trough_idx, trough_info
 
 def find_fwhm(signal, peak_indices, trough_indices):
     """

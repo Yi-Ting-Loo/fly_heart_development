@@ -305,7 +305,7 @@ def process_fly_heart_signal(signal_list,
                                            amplitude_factor)
     # normalise signals 
     norm_signals = normalise_signals(smoothed_signals)
-
+    # norm_signals = smoothed_signals[1:]
     # background subtract signals
     corrected_signals = background_subtract_signals(norm_signals,
                                                     background_subtract_window)
