@@ -2,17 +2,54 @@ import numpy as np
 from scipy.signal import argrelextrema
 from scipy.signal import peak_widths
 
-# simple algorithm to obtain peak and troughs only for sampling
-def obtain_peak_trough_indices(signal):
-    """Get indices for peak and troughs from a signal"""
-    peak_idx = argrelextrema(signal, np.greater)[0]
-    trough_idx = argrelextrema(-signal, np.greater)[0]
-    return peak_idx, trough_idx
+### DISCRETISING AND TAKING MAX OR MIN OF THAT WINDOW
+def sample_values_signals_discrete(signals, sampling_window_size):
+    """
+    Samples readings from a list of signal array
+    """
+    values = [sample_values_discrete(signals[i], sampling_window_size) for i in range(len(signals))]
+    return values
 
-def sample_indices(signal):
-    """Sampling index for one signal"""
-    peak, trough = obtain_peak_trough_indices(signal)
-    return np.sort(np.concatenate((peak, trough)))
+def sample_values_discrete(signal, sampling_window_size):
+    """
+    Splits the input array into windows of size `window_size` 
+    and return values from the window
+    Args:
+        signal (array): signal intensity
+        window_size (int): The size of each window.
+    Returns:
+        values (array): sampled values of each window.
+    """
+    truncated_length = (len(signal) // sampling_window_size) * sampling_window_size
+    truncated_array = signal[:truncated_length]
+    reshaped_array = truncated_array.reshape(-1, sampling_window_size)
+    values = np.array([return_values(reshaped_array[i]) for i in range(len(reshaped_array))])
+    return values
+
+def return_values(arr):
+    fp_idx, fp_val = find_turning_points(arr)
+    if len(fp_idx) == 0:
+        return arr[-1]
+    elif len(fp_idx)>1:
+        return np.max(fp_val)
+    else:
+        return fp_val[0]
+
+def find_turning_points(array):
+    if len(array) < 3:
+        return array[-1]
+    turning_points_idx = np.where((array[1:-1] > array[:-2]) & (array[1:-1] > array[2:]) | 
+                                  (array[1:-1] < array[:-2]) & (array[1:-1] < array[2:]))[0] + 1
+    turning_points_value = array[turning_points_idx]
+    return turning_points_idx, turning_points_value
+
+
+### OBTAIN PEAK AND TROUGHS OF SIGNAL
+def sample_values_signals_peaks(signals):
+    """Returns sampled values for list of signals"""
+    indices_to_sample = sample_indices_signals(signals)
+    values = [signals[i][indices_to_sample] for i in range(len(signals))]
+    return indices_to_sample, values
 
 def sample_indices_signals(signals):
     """
@@ -23,16 +60,32 @@ def sample_indices_signals(signals):
     all_indices = np.sort(np.concatenate(tuple(sampled_indices_list)))
     return all_indices
 
-def sample_values_signals(signals):
-    """Returns sampled values for list of signals"""
-    indices_to_sample = sample_indices_signals(signals)
-    values = [signals[i][indices_to_sample] for i in range(len(signals))]
-    return indices_to_sample, values
+def sample_indices(signal):
+    """Sampling index for one signal"""
+    peak, trough = obtain_peak_trough_indices(signal)
+    return np.sort(np.concatenate((peak, trough)))
+
+def obtain_peak_trough_indices(signal):
+    """Get indices for peak and troughs from a signal"""
+    peak_idx = argrelextrema(signal, np.greater)[0]
+    trough_idx = argrelextrema(-signal, np.greater)[0]
+    return peak_idx, trough_idx
 
 ### USE FWHM to scale the number of sampled points
 pixel_size = 0.4143204
 
-def obtain_peaks_troughs_info(signal, rel_height):
+# def sample_values_signals_peaks_size(signals):
+#     """
+#     Samples values from signals and corresponding pixel sizes for each sampled value
+#     """
+
+#     return values, sizes, left, right
+
+# def sample_value_peak_sizes(signal):
+#     """Sample peaks and troughs"""
+#     return values, sizes, width_height, left, right
+
+def obtain_peaks_troughs_info(signal, rel_height=0.8, wlen=50):
     peak_idx = argrelextrema(signal, np.greater)[0]
     peak_info = peak_widths(signal, peak_idx, rel_height=rel_height)
     trough_idx = argrelextrema(-signal, np.greater)[0]
@@ -44,6 +97,7 @@ def find_fwhm(signal, peak_indices, trough_indices):
     Find FWHM given peak and trough indices
     """
     fwhm_results = []
+    fwhm_height = []
     right_crosses = []
     left_crosses = []
     

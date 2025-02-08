@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from scipy.ndimage import minimum_filter
 from scipy.fft import rfft, irfft, rfftfreq
 import fly_heart.extract_signals as sig
+import fly_heart.sampling_points as sampling
 import fly_heart.samples_processing as samples
 
 FOLDER = "Aleyna_data_signals_p2"
@@ -101,8 +102,7 @@ def signals_dict_to_points_dict(signals_dict,
     sampled_values_dict = {}
     for i in range(len(all_stages_name)):
         signal_to_sample = signals_dict[all_stages_name[i]]
-        sampled_values = sample_values_signals(signal_to_sample,
-                                               sampling_window)
+        _, sampled_values = sampling.sample_values_signals_peaks(signal_to_sample)
         filtered_values = samples.remove_outlier_arrays(sampled_values,
                                                         outlier_factor)
         sampled_values_dict[all_stages_name[i]] = filtered_values
@@ -144,54 +144,12 @@ def scaled_signal_to_points(data_name,
                                                             background_subtract_window,
                                                             amplitude_window,
                                                             amplitude_factor)
-        sampled_readings = sample_values_signals(processed_signals,
-                                                 sampling_window)
+        sampled_readings = sampling.sample_values_signals_peaks(processed_signals)
         filtered_readings = samples.remove_outlier_arrays(sampled_readings, outlier_factor)
         return filtered_readings
     
     else: # if no data, return empty list
         return []
-
-### FUNCTION TO SAMPLE SIGNAL INTENSITIES INTO SCATTER PLOT
-def sample_values_signals(signals, sampling_window_size):
-    """
-    Samples readings from a list of signal array
-    """
-    values = [sample_values(signals[i], sampling_window_size) for i in range(len(signals))]
-    return values
-
-def sample_values(signal, sampling_window_size):
-    """
-    Splits the input array into windows of size `window_size` 
-    and return values from the window
-    Args:
-        signal (array): signal intensity
-        window_size (int): The size of each window.
-    Returns:
-        values (array): sampled values of each window.
-    """
-    truncated_length = (len(signal) // sampling_window_size) * sampling_window_size
-    truncated_array = signal[:truncated_length]
-    reshaped_array = truncated_array.reshape(-1, sampling_window_size)
-    values = np.array([return_values(reshaped_array[i]) for i in range(len(reshaped_array))])
-    return values
-
-def return_values(arr):
-    fp_idx, fp_val = find_turning_points(arr)
-    if len(fp_idx) == 0:
-        return arr[-1]
-    elif len(fp_idx)>1:
-        return np.max(fp_val)
-    else:
-        return fp_val[0]
-
-def find_turning_points(array):
-    if len(array) < 3:
-        return array[-1]
-    turning_points_idx = np.where((array[1:-1] > array[:-2]) & (array[1:-1] > array[2:]) | 
-                                  (array[1:-1] < array[:-2]) & (array[1:-1] < array[2:]))[0] + 1
-    turning_points_value = array[turning_points_idx]
-    return turning_points_idx, turning_points_value
 
 ### FUNCTION TO PROCESS SIGNAL AND SCALE
 def process_stages(data_name,
