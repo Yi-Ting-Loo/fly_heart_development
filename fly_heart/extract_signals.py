@@ -2,7 +2,36 @@ import numpy as np
 import pandas as pd
 import os
 
+
 FOLDER = "Aleyna_data_signals_p2"
+
+def extract_signals_dict_subfolder(data_name,
+                                   folder_name,
+                                   subfolder_name,
+                                   location_name,
+                                   signal_names,
+                                   FOLDER):
+    """
+    Extract data into dictionary from multiple folders located in:
+    samples_path="../FOLDER/data_name/folder_name/subfolder_name"
+    The files will have a name of format:
+    file_names=f"{sample_name}_{subfolder_name}_{signal_name}_{location_name}.csv"
+    """
+    # path for sample folders
+    samples_path = f"../{FOLDER}/{data_name}/{folder_name}/{subfolder_name}"
+    # list names of subfolders
+    sample_names = os.listdir(samples_path)
+
+    dist_dict = {}
+    signals_dict = {}
+    for name in sample_names:
+        file_names = [f"{name}_{subfolder_name}_{signal}_{location_name}.csv" for signal in signal_names]
+        path_list = [os.path.join(os.path.join(samples_path, name), file) for file in file_names]
+        dist, signals = extract_signal_from_paths(path_list)
+        dist_dict[name], signals_dict[name] = dist, signals
+    return dist_dict, signals_dict
+
+
 def extract_signals_dict(data_name,
                          all_stages_name,
                          location_name,
@@ -26,20 +55,25 @@ def extract_signals(data_name,
                     signal_names, 
                     folder=FOLDER):
     # get csv file paths for all genes
-    path_lists = file_path_for_genes(data_name, 
-                                     stage_name, 
-                                     location_name, 
-                                     signal_names, 
-                                     folder)
-    if all(os.path.exists(directory) for directory in path_lists):
-        data0 = pd.read_csv(path_lists[0]) 
+    path_list = file_path_for_genes(data_name, 
+                                    stage_name, 
+                                    location_name, 
+                                    signal_names, 
+                                    folder)
+    distance, signal_list = extract_signal_from_paths(path_list)
+    return distance, signal_list
+    
+def extract_signal_from_paths(path_list):
+    """Extract signals from a list of path containing signals from the same sample"""
+    if all(os.path.exists(directory) for directory in path_list):
+        data0 = pd.read_csv(path_list[0]) 
         column_names = data0.columns.to_list() # get names of columns of csv files
         distance = data0[column_names[0]].to_numpy() # distance array
-        signal_list = tuple(pd.read_csv(path_lists[i])[column_names[1]].to_numpy() for i in range(len(path_lists)))
+        signal_list = tuple(pd.read_csv(path_list[i])[column_names[1]].to_numpy() for i in range(len(path_list)))
         return distance, signal_list
     else:
         return [], []
-    
+
 def file_path_for_genes(data_name, 
                         stage_name, 
                         location_name, 

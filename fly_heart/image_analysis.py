@@ -96,16 +96,24 @@ def process_signals_to_points_stages(data_name,
 
 ### FUNCTION TO GET FROM SIGNALS DICTIONARY TO DICTIONARY WITH SAMPLED POINTS
 def signals_dict_to_points_dict(signals_dict,
-                                all_stages_name,
                                 sampling_window,
-                                outlier_factor):
+                                outlier_factor,
+                                sampling_method="peaks"):
     sampled_values_dict = {}
-    for i in range(len(all_stages_name)):
-        signal_to_sample = signals_dict[all_stages_name[i]]
-        _, sampled_values = sampling.sample_values_signals_peaks(signal_to_sample)
-        filtered_values = samples.remove_outlier_arrays(sampled_values,
-                                                        outlier_factor)
-        sampled_values_dict[all_stages_name[i]] = filtered_values
+    samples_names = list(signals_dict.keys())
+    for i in range(len(samples_names)):
+        signal_to_sample = signals_dict[samples_names[i]]
+        if len(signal_to_sample)>0:
+            if sampling_method=="peaks":
+                _, sampled_values = sampling.sample_values_signals_peaks(signal_to_sample)
+            else:
+                sampled_values = sampling.sample_values_signals_discrete(signal_to_sample, 
+                                                                         sampling_window)
+            filtered_values = samples.remove_outlier_arrays(sampled_values,
+                                                            outlier_factor)
+            sampled_values_dict[samples_names[i]] = filtered_values
+        else:
+            sampled_values_dict[samples_names[i]] = []
     return sampled_values_dict
 
 ### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
