@@ -68,8 +68,8 @@ def extract_signal_from_paths(path_list):
     if all(os.path.exists(directory) for directory in path_list):
         data0 = pd.read_csv(path_list[0]) 
         column_names = data0.columns.to_list() # get names of columns of csv files
-        distance = data0[column_names[0]].to_numpy() # distance array
-        signal_list = tuple(pd.read_csv(path_list[i])[column_names[1]].to_numpy() for i in range(len(path_list)))
+        distance = data0["Distance_(microns)"].to_numpy() # distance array
+        signal_list = tuple(pd.read_csv(path_list[i])["Gray_Value"].to_numpy() for i in range(len(path_list)))
         return distance, signal_list
     else:
         return [], []
