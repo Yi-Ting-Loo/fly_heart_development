@@ -2,6 +2,71 @@ import inspect
 import numpy as np
 import matplotlib.cm as cm
 import fly_heart.image_analysis as img
+import fly_heart.extract_signals as sig
+
+# plot x-axis stage, y-axis R^2 for all ROIs
+def process_and_fit(data_folder,
+                    subfolder_names,
+                    location_names,
+                    signal_names,
+                    FOLDER,
+                    kwargs):
+    """
+    Process signals in a data folder (for many stages) 
+    and get mean and sd of coefficient of determination in a dictionary
+    where keys are stages names 
+    Args:
+        data_folder (string): dataset name 
+        subfolder_names (string): classifying the data (likely stage name)
+        location_names (string): region names where signals are obtained e.g.,"heart","roi1","roi2"
+        signal_names (string): staining names e.g.,"Dapi","Tin594","Tin647"
+        FOLDER (string): global folder where all data signals are located
+        kwargs (dict): keyword arguments for processing intensities
+    """
+    mean_R_squared_dict = {}
+    sd_R_squared_dict = {}
+    for i in range(len(subfolder_names)):
+        mean_R_squared_regions = np.zeros(len(location_names))
+        sd_R_squared_regions = np.zeros(len(location_names))
+        for j in range(len(location_names)):
+            dist_dict, raw_signals_dict = sig.extract_signals_dict_subfolder(data_name=data_folder,
+                                                                             subfolder_name=subfolder_names[i],
+                                                                             location_name=location_names[j],
+                                                                             signal_names=signal_names,
+                                                                             FOLDER=FOLDER)
+            processed_signals_dict = img.processing_fly_heart_signals_stages(raw_signals_dict,
+                                                                             dist_dict,
+                                                                             kwargs["background_subtract_window"],
+                                                                             kwargs["amplitude_window"],
+                                                                             kwargs["amplitude_factor"])
+            sampled_values_dict = img.signals_dict_to_points_dict(processed_signals_dict,
+                                                                  kwargs["sampling_window"],
+                                                                  kwargs["outlier_factor"],
+                                                                  sampling_method="discrete")
+
+            _, mean_R_squared_regions[j], sd_R_squared_regions[j] = R_squared_from_dict(sampled_values_dict)
+        
+        mean_R_squared_dict[subfolder_names[i]] = mean_R_squared_regions
+        sd_R_squared_dict[subfolder_names[i]] = sd_R_squared_regions
+    return mean_R_squared_dict, sd_R_squared_dict
+            
+def R_squared_from_dict(sampled_values_dict):
+    """
+    Obtains coefficient of determination for all data signals in a dictionary
+    Returns:
+        all_r_squared (array): R_squared for each data in the dictionary
+        mean (float)
+        standard deviation (float)
+    """
+    sample_names = list(sampled_values_dict.keys())
+    all_r_squared = np.zeros(len(sample_names))
+    for i in range(len(sample_names)):
+        sampled_readings = sampled_values_dict[sample_names[i]]
+        if len(sampled_readings)>0:
+            _, pred = fit_linear_line(sampled_readings[0], sampled_readings[1])
+            r_squared = evaluate_R_squared(sampled_readings[1], pred)
+            all_r_squared[i] = r_squared
+    return all_r_squared, np.mean(all_r_squared), np.std(all_r_squared)  
 
 def fit_linear_line(x, data):
     # Reshape x to a 2D array as required by np.linalg.lstsq

@@ -2,23 +2,21 @@ import numpy as np
 import pandas as pd
 import os
 
-
 FOLDER = "Aleyna_data_signals_p2"
 
 def extract_signals_dict_subfolder(data_name,
-                                   folder_name,
                                    subfolder_name,
                                    location_name,
                                    signal_names,
                                    FOLDER):
     """
     Extract data into dictionary from multiple folders located in:
-    samples_path="../FOLDER/data_name/folder_name/subfolder_name"
+    samples_path="../FOLDER/data_name/subfolder_name"
     The files will have a name of format:
     file_names=f"{sample_name}_{subfolder_name}_{signal_name}_{location_name}.csv"
     """
     # path for sample folders
-    samples_path = f"../{FOLDER}/{data_name}/{folder_name}/{subfolder_name}"
+    samples_path = f"../{FOLDER}/{data_name}/{subfolder_name}"
     # list names of subfolders
     sample_names = os.listdir(samples_path)
 
@@ -89,8 +87,26 @@ def quick_normalisation(signal):
     norm_signal = (signal - min_val) / (max_val - min_val)
     return norm_signal #, max_val, min_val
 
-# def quick_normalisation_signals(signals):
-#     """
+def rename_column_in_csvs(path: str, column_name_to_change: str, new_column_name: str):
+    """
+    Loops through CSV files in a given folder, renames a specified column, and saves the files with the same names.
     
-#     """
-#     return norm_signals_list
+    :param path: Folder containing CSV files
+    :param column_name_to_change: Column name to be changed
+    :param new_column_name: New column name
+    """
+    for filename in os.listdir(path):
+        if filename.endswith(".csv"):  # Process only CSV files
+            file_path = os.path.join(path, filename)
+            
+            try:
+                df = pd.read_csv(file_path)
+                
+                if column_name_to_change in df.columns:
+                    df.rename(columns={column_name_to_change: new_column_name}, inplace=True)
+                    df.to_csv(file_path, index=False)  # Save back to the same file
+                    print(f"Updated: {filename}")
+                else:
+                    print(f"Column '{column_name_to_change}' not found in {filename}")
+            except Exception as e:
+                print(f"Error processing {filename}: {e}")
