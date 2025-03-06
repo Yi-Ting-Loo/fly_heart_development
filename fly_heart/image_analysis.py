@@ -17,9 +17,9 @@ def process_signals_and_points_stages(data_name,
                                       background_subtract_window=110,
                                       amplitude_window=20,
                                       amplitude_factor=5,
-                                      sampling_window=10,
-                                      outlier_factor=2,
-                                      threshold=0.02):
+                                      threshold=0.02,
+                                      sampling_method="peaks",
+                                      **sampling_kwargs):
     """
     From raw signals from across stages to normalised processed samples, stored in a dictionary
     Args:
@@ -44,8 +44,8 @@ def process_signals_and_points_stages(data_name,
                                                                      background_subtract_window,
                                                                      amplitude_window,
                                                                      amplitude_factor,
-                                                                     sampling_window,
-                                                                     outlier_factor)
+                                                                     sampling_method,
+                                                                     **sampling_kwargs)
     final_samples_dict = samples.postprocess_signals_dict(points_from_processed_signals,
                                                           all_stages_name,
                                                           signal_names[1:],
@@ -61,8 +61,8 @@ def process_signals_to_points_stages(data_name,
                                      background_subtract_window=110,
                                      amplitude_window=20,
                                      amplitude_factor=5,
-                                     sampling_window=10,
-                                     outlier_factor=2):
+                                     sampling_method="peaks",
+                                     **sampling_kwargs):
     """
     Obtain (2D) scatter points across many stages from raw signals 
     after processing and stored into a dictionary
@@ -88,33 +88,55 @@ def process_signals_to_points_stages(data_name,
                                             amplitude_window,
                                             amplitude_factor)
     
-    sampled_points_dict = signals_dict_to_points_dict(processed_signals_dict,
-                                                      all_stages_name,
-                                                      sampling_window,
-                                                      outlier_factor)
-    return sampled_points_dict
+    sampling_kwargs["signals_dict"] = processed_signals_dict
+    sampled_points_dict, sampled_widths_dict = signals_dict_to_points_dict(sampling_method=sampling_method,
+                                                                           **sampling_kwargs)
+    return sampled_points_dict, sampled_widths_dict
 
 ### FUNCTION TO GET FROM SIGNALS DICTIONARY TO DICTIONARY WITH SAMPLED POINTS
-def signals_dict_to_points_dict(signals_dict,
-                                sampling_window,
-                                outlier_factor,
-                                sampling_method="peaks"):
-    sampled_values_dict = {}
+def signals_dict_to_points_dict(sampling_method, **kwargs):
+    if sampling_method == "peaks":
+        return signals_to_points_dict_peaks(**kwargs)
+    else:
+        return signals_to_points_dict_discrete(**kwargs)
+
+def signals_to_points_dict_peaks(signals_dict,
+                                 outlier_factor,
+                                 rel_height=0.8,
+                                 wlen=50):
+    sampled_values_dict, sampled_widths_dict = {}, {}
     samples_names = list(signals_dict.keys())
     for i in range(len(samples_names)):
         signal_to_sample = signals_dict[samples_names[i]]
         if len(signal_to_sample)>0:
-            if sampling_method=="peaks":
-                _, sampled_values = sampling.sample_values_signals_peaks(signal_to_sample)
-            else:
-                sampled_values = sampling.sample_values_signals_discrete(signal_to_sample, 
-                                                                         sampling_window)
+            sampled_values, widths = sampling.sample_values_signals_peaks_size(signal_to_sample,
+                                                                               rel_height,
+                                                                               wlen)
+            filtered_values, filtered_widths = samples.remove_outlier_multiple_arrays(sampled_values, 
+                                                                                      widths,
+                                                                                      outlier_factor)
+            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = filtered_values, filtered_widths
+        else:
+            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = [], []
+    return sampled_values_dict, sampled_widths_dict
+
+def signals_to_points_dict_discrete(signals_dict,
+                                    outlier_factor,
+                                    sampling_window):
+    sampled_values_dict, sampled_widths_dict = {}, {}
+    samples_names = list(signals_dict.keys())
+    for i in range(len(samples_names)):
+        signal_to_sample = signals_dict[samples_names[i]]
+        if len(signal_to_sample)>0:
+            sampled_values = sampling.sample_values_signals_discrete(signal_to_sample, 
+                                                                     sampling_window)
             filtered_values = samples.remove_outlier_arrays(sampled_values,
                                                             outlier_factor)
-            sampled_values_dict[samples_names[i]] = filtered_values
+            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = filtered_values, np.oneslike(filtered_values)
+
         else:
-            sampled_values_dict[samples_names[i]] = []
-    return sampled_values_dict
+            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = [], []
+    return sampled_values_dict, sampled_widths_dict
 
 ### FUNCTION TO GET FROM RAW DATA TO SCATTER POINTS
 def scaled_signal_to_points(data_name,

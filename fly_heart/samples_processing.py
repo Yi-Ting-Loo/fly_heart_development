@@ -4,7 +4,8 @@ import numpy as np
 def postprocess_signals_dict(sampled_values_dict,
                              all_stages_name,
                              gene_names,
-                             threshold):
+                             threshold,
+                             return_idx=False):
     """
     Given a dictionary of sampled values across stages, 
     normalise, then remove low signals.
@@ -19,10 +20,18 @@ def postprocess_signals_dict(sampled_values_dict,
     normalised_samples_dict = normalise_values_dict(sampled_values_dict,
                                                     all_stages_name,
                                                     gene_names)
-    filtered_samples_dict = remove_off_cells_dict(normalised_samples_dict, 
-                                                  all_stages_name,
-                                                  threshold)
-    return filtered_samples_dict
+    if return_idx:
+        filtered_samples_dict, indices_dict = remove_off_cells_dict(normalised_samples_dict, 
+                                                                    all_stages_name,
+                                                                    threshold,
+                                                                    return_idx=True)
+        return filtered_samples_dict, indices_dict
+    else:
+        filtered_samples_dict = remove_off_cells_dict(normalised_samples_dict, 
+                                                      all_stages_name,
+                                                      threshold,
+                                                      return_idx=False)
+        return filtered_samples_dict
 
 def normalise_values_dict(sampled_values_dict,
                           all_stages_name,
@@ -46,20 +55,26 @@ def normalise_values_dict(sampled_values_dict,
 
 def remove_off_cells_dict(sampled_values_dict, 
                           all_stages_name,
-                          threshold):
+                          threshold,
+                          return_idx=False):
     """
     Given a dictionary of sampled signal values (normalised),
     remove cells with low signal values for all genes
     """
     filtered_cells_dict = {}
+    indices_dict = {}
     for i in range(len(all_stages_name)):
         sampled_values = sampled_values_dict[all_stages_name[i]]
         if len(sampled_values)>0:
-            filtered_cells_dict[all_stages_name[i]], _ = remove_off_cells(sampled_values,
-                                                                          threshold)
+            filtered_cells_dict[all_stages_name[i]], indices_dict[all_stages_name[i]] = remove_off_cells(sampled_values,
+                                                                                                        threshold)
         else:
-            filtered_cells_dict[all_stages_name[i]] = []
-    return filtered_cells_dict
+            filtered_cells_dict[all_stages_name[i]], indices_dict[all_stages_name[i]] = [], []
+    
+    if return_idx:
+        return filtered_cells_dict, indices_dict
+    else:
+        return filtered_cells_dict
 
 def remove_off_cells(points_list, threshold):
     """
@@ -116,6 +131,16 @@ def remove_outlier_arrays(readings_list, factor):
         label = remove_outlier(readings_list[i], factor)
         readings_list = [readings[label] for readings in readings_list]
     return readings_list
+
+def remove_outlier_multiple_arrays(readings_list,
+                                   width_array,
+                                   factor):
+    n_arrays = len(readings_list)
+    for i in range(n_arrays):
+        label = remove_outlier(readings_list[i], factor)
+        readings_list = [readings[label] for readings in readings_list]
+        width_array = width_array[label]
+    return readings_list, width_array
 
 def max_readings_from_dict(readings_dict, 
                            all_stages, 
