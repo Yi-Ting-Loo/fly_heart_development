@@ -39,10 +39,10 @@ def process_and_fit(data_folder,
                                                                              kwargs["background_subtract_window"],
                                                                              kwargs["amplitude_window"],
                                                                              kwargs["amplitude_factor"])
-            sampled_values_dict = img.signals_dict_to_points_dict(processed_signals_dict,
-                                                                  kwargs["sampling_window"],
-                                                                  kwargs["outlier_factor"],
-                                                                  sampling_method="discrete")
+            sampled_values_dict, _ = img.signals_dict_to_points_dict(sampling_method="discrete",
+                                                                     signals_dict=processed_signals_dict,
+                                                                     outlier_factor=kwargs["outlier_factor"],
+                                                                     sampling_window=kwargs["sampling_window"])
 
             _, mean_R_squared_regions[j], sd_R_squared_regions[j] = R_squared_from_dict(sampled_values_dict)
         

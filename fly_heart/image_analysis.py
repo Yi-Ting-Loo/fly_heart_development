@@ -36,16 +36,16 @@ def process_signals_and_points_stages(data_name,
     Returns:
         Final sampled points stored in dictionary
     """
-    points_from_processed_signals = process_signals_to_points_stages(data_name,
-                                                                     all_stages_name,
-                                                                     location_name,
-                                                                     signal_names,
-                                                                     folder,
-                                                                     background_subtract_window,
-                                                                     amplitude_window,
-                                                                     amplitude_factor,
-                                                                     sampling_method,
-                                                                     **sampling_kwargs)
+    points_from_processed_signals, _ = process_signals_to_points_stages(data_name,
+                                                                        all_stages_name,
+                                                                        location_name,
+                                                                        signal_names,
+                                                                        folder,
+                                                                        background_subtract_window,
+                                                                        amplitude_window,
+                                                                        amplitude_factor,
+                                                                        sampling_method,
+                                                                        **sampling_kwargs)
     final_samples_dict = samples.postprocess_signals_dict(points_from_processed_signals,
                                                           all_stages_name,
                                                           signal_names[1:],
@@ -132,7 +132,7 @@ def signals_to_points_dict_discrete(signals_dict,
                                                                      sampling_window)
             filtered_values = samples.remove_outlier_arrays(sampled_values,
                                                             outlier_factor)
-            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = filtered_values, np.oneslike(filtered_values)
+            sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = filtered_values, np.ones_like(filtered_values)
 
         else:
             sampled_values_dict[samples_names[i]], sampled_widths_dict[samples_names[i]] = [], []

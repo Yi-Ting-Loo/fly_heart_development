@@ -29,7 +29,6 @@ def extract_signals_dict_subfolder(data_name,
         dist_dict[name], signals_dict[name] = dist, signals
     return dist_dict, signals_dict
 
-
 def extract_signals_dict(data_name,
                          all_stages_name,
                          location_name,
@@ -46,6 +45,42 @@ def extract_signals_dict(data_name,
         dist_dict[all_stages_name[i]] = dist
         signals_dict[all_stages_name[i]] = signals
     return dist_dict, signals_dict
+
+# get background value
+def obtain_background_values_dict(data_name,
+                                  all_stages_name,
+                                  signal_names,
+                                  folder=FOLDER):
+    """Obtain background values from images"""
+    background_value_dict = {}
+    for i in range(len(all_stages_name)):
+        # get signal values
+        bg_signal_list = extract_bg_value(data_name,
+                                          all_stages_name[i],
+                                          signal_names,
+                                          folder=folder)
+        background_value_dict[all_stages_name[i]] = bg_signal_list
+    return background_value_dict
+
+def extract_bg_value(data_name,
+                     stage_name,
+                     signal_names,
+                     folder=FOLDER):
+    path_list = file_path_for_genes(data_name,
+                                    stage_name,
+                                    "bg",
+                                    signal_names,
+                                    folder)
+    _, signal_list = extract_signal_from_paths(path_list)
+    bg_value_list = [mean_lowest_values(signal_list[i]) for i in range(len(signal_list))]
+    return bg_value_list
+
+def mean_lowest_values(array):
+    arr = np.sort(array)
+    n = len(arr)
+    count = max(1, int(n * 0.5))
+    lowest_values = array[:count]
+    return np.mean(lowest_values)
 
 def extract_signals(data_name, 
                     stage_name, 

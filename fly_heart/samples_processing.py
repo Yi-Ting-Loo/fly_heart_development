@@ -168,3 +168,64 @@ def minmax_of_array_lists(list_of_array):
     minimum_value = np.min(np.array([np.min(list_of_array[i]) for i in range(len(list_of_array))]))
     maximum_value = np.max(np.array([np.max(list_of_array[i]) for i in range(len(list_of_array))]))
     return minimum_value, maximum_value
+
+## FUNCTIONS TO DETECT OUTLIER THRESHOLD AND NORMALISE GENES TO UPPER THRESHOLD
+def correct_outlier_values_dict(samples_dict, gene_outlier_values, normalise=True):
+    """
+    From dictionary of samples with list of arrays, detect outliers.
+    Bring values above threshold to the threshold value
+    """
+    corrected_outlier_dict = {}
+    samples_names = list(samples_dict.keys())
+    for i in range(len(samples_names)):
+        sample_signals = samples_dict[samples_names[i]]
+        corrected_outlier_dict[samples_names[i]] = correct_outlier_list(sample_signals, gene_outlier_values, normalise)
+    return corrected_outlier_dict
+
+def correct_outlier_list(array_list, threshold_values, normalise):
+    corrected_list = [correct_outlier(array_list[i], threshold_values[i], normalise) for i in range(len(array_list))]
+    return corrected_list
+
+def correct_outlier(array, threshold, normalise):
+    correct_by_outlier = np.clip(array, a_min=None, a_max=threshold)
+    if normalise:
+        correct_by_outlier = correct_by_outlier / threshold
+    return correct_by_outlier
+
+def detect_outlier_threshold_genes(gene_values_dict, factor):
+    """
+    Obtain values of outlier threshold for each gene
+    If outlier threshold larger than maximum then return outlier threshold, else use maximum value
+    """
+    gene_names = list(gene_values_dict.keys())
+    gene_outlier_value = np.zeros(len(gene_values_dict))
+    for i in range(len(gene_names)):
+        gene_readings = gene_values_dict[gene_names[i]]
+        gene_combined_stages = np.concatenate(gene_readings) # group into one array
+        outlier_thresh_value = iqr_outlier_thresholds(gene_combined_stages, factor)
+        if np.max(gene_combined_stages)> outlier_thresh_value:
+            gene_outlier_value[i] = outlier_thresh_value
+        else:
+            gene_outlier_value[i] = np.max(gene_combined_stages)
+    return gene_outlier_value
+
+def iqr_outlier_thresholds(data, factor):
+    """Detect outlier threshold value from an array of data given factor"""
+    q1 = np.percentile(data, 25)
+    q3 = np.percentile(data, 75)
+    iqr = q3 - q1
+    upper = q3 + factor * iqr
+    return upper
+
+# GROUP ALL SAMPLED VALUES FROM ONE GENE
+def sample_to_gene_dict(samples_dict, gene_names):
+    """From dictionary with sample names as keys, transform to genes as keys"""
+    samples_names = list(samples_dict.keys())
+    gene_values_dict = {}
+    for i in range(len(gene_names)):
+        all_values = []
+        for j in range(len(samples_names)):
+            gene_values = samples_dict[samples_names[j]][i]
+            all_values.append(gene_values)
+        gene_values_dict[gene_names[i]] = all_values
+    return gene_values_dict
