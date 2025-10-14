@@ -16,12 +16,12 @@ function obtain_regions_intensities(filepath){
 		sampleName = getString("Write the sample name", "sample");
 		stageName = getString("Write stage name", "stage");
 		
-		channelsInput = getString("Enter channel numbers to analyse (comma-separated)", "1,3,4");
+		channelsInput = getString("Enter channel numbers to analyse (comma-separated)", "1,2,3,4");
 		channelsNum = split(channelsInput, ",");
-		channelsNameInput = getString("Enter names for each channel (comma-separated, in the same order):", "Dapi,Tin594,GFP647");
+		channelsNameInput = getString("Enter names for each channel (comma-separated, in the same order):", "Dapi,Doc,Pnr,Tin");
 		channelNames = split(channelsNameInput, ",");
 		
-		roiInput = getString("Enter names for each roi (comma-separated):", "heart,roi1,roi2");
+		roiInput = getString("Enter names for each roi (comma-separated):", "heart,roi1,roi2,bg");
 		roiNames = split(roiInput, ",");
 		
 		// take at least 3 regions

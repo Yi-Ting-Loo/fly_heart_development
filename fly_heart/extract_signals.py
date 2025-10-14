@@ -145,3 +145,18 @@ def rename_column_in_csvs(path: str, column_name_to_change: str, new_column_name
                     print(f"Column '{column_name_to_change}' not found in {filename}")
             except Exception as e:
                 print(f"Error processing {filename}: {e}")
+
+def get_list_of_samples_in_stage(stage_name, folder_path):
+    """
+    Get a list of sample names in a given folder.
+    """
+    all_sample_names = set()
+    for filename in os.listdir(folder_path):
+        if stage_name in filename and filename.endswith(".csv"):
+            # split the filename by underscores
+            parts = filename.split("_")
+            if len(parts) >= 2:
+                result = "_".join(parts[:2])
+                all_sample_names.add(result)
+    return list(all_sample_names)
+

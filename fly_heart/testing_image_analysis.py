@@ -70,11 +70,13 @@ def R_squared_from_dict(sampled_values_dict):
 
 def fit_linear_line(x, data):
     # Reshape x to a 2D array as required by np.linalg.lstsq
-    x_reshaped = x[:, np.newaxis]
+    # x_reshaped = x[:, np.newaxis]
+    A = np.vstack([x, np.ones(len(x))]).T
     # Solve for the slope using np.linalg.lstsq, with intercept fixed to 0
-    slope, _, _, _ = np.linalg.lstsq(x_reshaped, data, rcond=None)
-    slope = slope[0]
-    predicted = slope*x
+    slope, intercept = np.linalg.lstsq(A, data)[0]
+    # slope, _, _, _ = np.linalg.lstsq(x_reshaped, data, rcond=None)
+    # slope = slope[0]
+    predicted = slope*x + intercept
     return slope, predicted
 
 def evaluate_R_squared(data, predicted):
