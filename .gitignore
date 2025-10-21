@@ -1,4 +1,5 @@
 # ignore image data
+videos/
 image_data/
 
 # set-up data folder locally to store images
