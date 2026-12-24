@@ -1,4 +1,4 @@
-Analysis of cell fates in the Drosophila Fly Heart development
+Analysis of genes - Tin, Pnr and Doc - and cell fates in the Drosophila Fly Heart development
 
 ### Suggested set-up of virtual environment for project
 Create virtual environment using
@@ -11,5 +11,6 @@ Install package versions listed in `requirements.txt`.
 ```bash
 conda install --file requirements.txt
 ```
+
 ### Data storage
 Git ignores folder 'image_data/' in this repo.
